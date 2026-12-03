@@ -10,7 +10,7 @@ use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use firebase::messaging::TokensUnregistered;
 use firebase::{
     AppCheck, Auth, Fcm, Firebase, FirebaseConfig, FirebaseError, FirebaseServiceProvider, Message,
-    Messaging, ProjectConfig, RemoteConfig,
+    Messaging, Project, ProjectConfig, RemoteConfig,
 };
 use laravel::event;
 use laravel::foundation::ApplicationBuilder;
@@ -280,6 +280,79 @@ async fn private_keys_may_have_escaped_newlines() {
     app.scope(async || auth.create_custom_token("user-1", Map::new()).await)
         .await
         .unwrap();
+}
+
+/// A test application without `FIREBASE_CREDENTIALS`.
+fn without_credentials() -> ApplicationBuilder {
+    configure().with_env("FIREBASE_CREDENTIALS", "")
+}
+
+#[laravel::test]
+async fn keys_may_be_separate_variables() {
+    let app = without_credentials()
+        .with_envs([
+            ("FIREBASE_PROJECT_ID", "acme"),
+            (
+                "FIREBASE_CLIENT_EMAIL",
+                "admin@acme.iam.gserviceaccount.com",
+            ),
+            ("FIREBASE_PRIVATE_KEY", &*KEY),
+        ])
+        .create();
+    let firebase = app.resolve::<Firebase>().await;
+    assert!(firebase.is_configured());
+
+    let token = app
+        .scope(async || {
+            firebase
+                .auth()
+                .create_custom_token("user-1", Map::new())
+                .await
+        })
+        .await
+        .unwrap();
+    assert_eq!(claims(&token)["iss"], "admin@acme.iam.gserviceaccount.com");
+}
+
+#[test]
+#[should_panic(expected = "`FIREBASE_PRIVATE_KEY` is required")]
+fn half_of_the_keys_is_a_mistake() {
+    without_credentials()
+        .with_env(
+            "FIREBASE_CLIENT_EMAIL",
+            "admin@acme.iam.gserviceaccount.com",
+        )
+        .create();
+}
+
+#[laravel::test]
+async fn json_may_have_unescaped_newlines() {
+    let app = configure()
+        .with_env(
+            "FIREBASE_CREDENTIALS",
+            credentials("acme").replace("\\n", "\n"),
+        )
+        .create();
+
+    assert_eq!(app.resolve::<Firebase>().await.id().await.unwrap(), "acme");
+}
+
+#[laravel::test(app = create)]
+async fn keys_may_come_from_the_application(app: Application) {
+    let _ = &app;
+    let http = fake().with("fcm.googleapis.com/*", fcm);
+    let email = "admin@shop.iam.gserviceaccount.com";
+
+    let project = Project::connect(ProjectConfig::service_account("shop", email, &KEY));
+    project
+        .messaging()
+        .send(&Message::to_token("here"))
+        .await
+        .unwrap();
+
+    http.assert_sent(|request| request.url().contains("/projects/shop/messages:send"));
+    assert!(project.is_configured());
+    assert!(!Project::connect(ProjectConfig::default()).is_configured());
 }
 
 #[laravel::test]

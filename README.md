@@ -47,6 +47,14 @@ Download a service account's JSON file from the Firebase console, under **Projec
 FIREBASE_CREDENTIALS=storage/app/firebase-auth.json
 ```
 
+Or put the keys from that file in `.env` themselves:
+
+```ini
+FIREBASE_PROJECT_ID=my-app
+FIREBASE_CLIENT_EMAIL=firebase-adminsdk-abc@my-app.iam.gserviceaccount.com
+FIREBASE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\nMIIE...\n-----END PRIVATE KEY-----\n"
+```
+
 Then check that it works:
 
 ```shell
@@ -63,11 +71,11 @@ if firebase.is_configured() {
 }
 ```
 
-It's `true` when `FIREBASE_CREDENTIALS` or `GOOGLE_APPLICATION_CREDENTIALS` is set.
+It's `true` when the environment or your configuration holds credentials.
 
 | Variable | Purpose |
 | --- | --- |
-| `FIREBASE_CREDENTIALS` | The service account: a path to its JSON file, or the JSON itself. Falls back to `GOOGLE_APPLICATION_CREDENTIALS`, then your `gcloud` login, then the Google Cloud machine's own account. |
+| `FIREBASE_CREDENTIALS` | The service account: a path to its JSON file, or the JSON itself, in single quotes. Falls back to `FIREBASE_CLIENT_EMAIL` and `FIREBASE_PRIVATE_KEY`, then `GOOGLE_APPLICATION_CREDENTIALS`, then your `gcloud` login, then the Google Cloud machine's own account. |
 | `FIREBASE_PROJECT_ID` | The project ID. Defaults to the one in the credentials. |
 | `FIREBASE_DATABASE_URL` | The Realtime Database's URL. Required to use it. |
 | `FIREBASE_STORAGE_DEFAULT_BUCKET` | The default Storage bucket, such as `my-app.firebasestorage.app`. |
@@ -281,6 +289,30 @@ Application::configure()
             credentials: env.get("FIREBASE_ADMIN_CREDENTIALS"),
             ..ProjectConfig::default()
         });
+    })
+```
+
+### Keys from your configuration or database
+
+Pass the keys yourself, such as ones an admin entered:
+
+```rust
+use firebase::{Project, ProjectConfig};
+
+let config = ProjectConfig::service_account(&project_id, &client_email, &private_key);
+let project = Project::connect(config);
+
+project.messaging().send(&message).await?;
+```
+
+To set them for the default project instead, do it in `src/app.rs`:
+
+```rust
+Application::configure()
+    .with_config(|config, _| {
+        config
+            .section_mut::<FirebaseConfig>()
+            .add_project("app", ProjectConfig::service_account(project_id, client_email, private_key));
     })
 ```
 

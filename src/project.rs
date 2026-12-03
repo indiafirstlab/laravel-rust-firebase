@@ -60,6 +60,15 @@ struct KeySet {
 }
 
 impl Project {
+    /// Connect to a project with settings from somewhere other than the environment, such as your
+    /// database. A credentials path is relative to the working directory.
+    ///
+    /// Keep the project to use it again: each one fetches its own access token. Without
+    /// credentials, it uses the [ones the package finds](Self::is_configured).
+    pub fn connect(config: ProjectConfig) -> Self {
+        Self::new(config, PathBuf::new(), None)
+    }
+
     pub(crate) fn new(
         config: ProjectConfig,
         base_path: PathBuf,
@@ -139,7 +148,11 @@ impl Project {
     /// It's `false` for credentials that the package finds by itself: a `gcloud` login, or a Google
     /// Cloud machine's account. It doesn't check that the credentials work.
     pub fn is_configured(&self) -> bool {
-        self.0.config.credentials.is_some()
+        self.0
+            .config
+            .credentials
+            .as_ref()
+            .is_some_and(|credentials| !credentials.trim().is_empty())
     }
 
     /// The Firebase project ID.

@@ -1,6 +1,6 @@
 [package]
 name = "laravel-rust-firebase"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.99"
 description = "Firebase for Laravel for Rust: Auth, Cloud Messaging, Firestore, Realtime Database, Storage, Remote Config and App Check."

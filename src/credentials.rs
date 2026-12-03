@@ -75,12 +75,16 @@ impl Credentials {
             },
         }
 
-        // The error could quote the private key, so it's left out...
-        let file = serde_json::from_str(json).map_err(|_| {
-            FirebaseError::NotConfigured(
-                "the credentials aren't a service account's JSON".to_owned(),
-            )
-        })?;
+        // Double quotes in `.env` turn the key's `\n` into line breaks, which JSON doesn't allow...
+        let file = serde_json::from_str(json)
+            .or_else(|_| serde_json::from_str(&json.replace('\n', "\\n")))
+            // The error could quote the private key, so it's left out...
+            .map_err(|_| {
+                FirebaseError::NotConfigured(
+                    "the credentials aren't a service account's JSON. In `.env`, put it in single quotes"
+                        .to_owned(),
+                )
+            })?;
 
         Ok(match file {
             File::ServiceAccount {

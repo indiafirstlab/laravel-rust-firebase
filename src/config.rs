@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use laravel::config::Env;
 use laravel::time::ExactDuration;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 /// Your Firebase projects, and which one is the default.
 ///
@@ -74,6 +74,25 @@ pub struct Emulators {
     pub storage: Option<String>,
 }
 
+impl ProjectConfig {
+    /// Settings with a service account's keys, such as ones from your database.
+    ///
+    /// ```
+    /// # let (client_email, private_key) = ("", "");
+    /// let config = firebase::ProjectConfig {
+    ///     storage_bucket: Some("my-app.firebasestorage.app".to_owned()),
+    ///     ..firebase::ProjectConfig::service_account("my-app", client_email, private_key)
+    /// };
+    /// ```
+    pub fn service_account(project_id: &str, client_email: &str, private_key: &str) -> Self {
+        Self {
+            credentials: Some(service_account(client_email, private_key)),
+            project_id: Some(project_id.to_owned()),
+            ..Self::default()
+        }
+    }
+}
+
 impl FirebaseConfig {
     /// Read the default project from the environment.
     pub fn from_env(env: &Env) -> Self {
@@ -81,6 +100,7 @@ impl FirebaseConfig {
 
         let project = ProjectConfig {
             credentials: text(env, "FIREBASE_CREDENTIALS")
+                .or_else(|| separate_keys(env))
                 .or_else(|| text(env, "GOOGLE_APPLICATION_CREDENTIALS")),
             project_id: text(env, "FIREBASE_PROJECT_ID"),
             auth_tenant_id: text(env, "FIREBASE_AUTH_TENANT_ID"),
@@ -111,6 +131,32 @@ impl FirebaseConfig {
         self.projects.insert(name.into(), project);
         self
     }
+}
+
+/// The service account from `FIREBASE_CLIENT_EMAIL` and `FIREBASE_PRIVATE_KEY`.
+fn separate_keys(env: &Env) -> Option<String> {
+    let email = text(env, "FIREBASE_CLIENT_EMAIL");
+    let key = text(env, "FIREBASE_PRIVATE_KEY");
+
+    if email.is_none() && key.is_none() {
+        return None;
+    }
+
+    // Half of them is a mistake, so requiring both stops the application and names the other one...
+    let email = email.unwrap_or_else(|| env.require("FIREBASE_CLIENT_EMAIL"));
+    let key = key.unwrap_or_else(|| env.require("FIREBASE_PRIVATE_KEY"));
+
+    Some(service_account(&email, &key))
+}
+
+/// The JSON that a service account's file would hold.
+fn service_account(client_email: &str, private_key: &str) -> String {
+    json!({
+        "type": "service_account",
+        "client_email": client_email,
+        "private_key": private_key,
+    })
+    .to_string()
 }
 
 /// A variable's value, unless it's unset or blank.
