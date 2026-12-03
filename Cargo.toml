@@ -1,0 +1,30 @@
+[package]
+name = "laravel-rust-firebase"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+description = "Firebase for Laravel for Rust: Auth, Cloud Messaging, Firestore, Realtime Database, Storage, Remote Config and App Check."
+license = "MIT"
+repository = "https://github.com/indiafirstlab/laravel-rust-firebase"
+documentation = "https://docs.rs/laravel-rust-firebase"
+readme = "README.md"
+keywords = ["laravel", "firebase", "fcm", "firestore", "auth"]
+categories = ["web-programming", "api-bindings", "authentication"]
+include = ["src/**", "Cargo.toml", "README.md", "LICENSE.md"]
+
+[lib]
+name = "firebase"
+
+[dependencies]
+# Keep the framework's default features off so installing this package doesn't force
+# Inertia or MiniJinja onto the application.
+laravel-rust = { version = "0.1.4", default-features = false }
+base64 = "0.23"
+flate2 = "1"
+percent-encoding = "2"
+ring = "0.17"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", features = ["fs", "sync", "time"] }
+tracing = "0.1"

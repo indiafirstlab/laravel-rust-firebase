@@ -1,0 +1,12 @@
+{
+    "emulators": {
+        "auth": { "port": 9399 },
+        "firestore": { "port": 8390 },
+        "database": { "port": 9300 },
+        "storage": { "port": 9499 },
+        "ui": { "enabled": false }
+    },
+    "firestore": { "rules": "firestore.rules" },
+    "database": { "rules": "database.rules.json" },
+    "storage": { "rules": "storage.rules" }
+}
